@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FindIt – Virtual Lost & Found Board</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --clr-bg:         #f4f6fb;
+      --clr-surface:    #ffffff;
+      --clr-primary:    #4f6ef7;
+      --clr-primary-dk: #3a56d4;
+      --clr-lost:       #e84f4f;
+      --clr-lost-bg:    #fff0f0;
+      --clr-lost-bd:    #fcc;
+      --clr-found:      #18a86b;
+      --clr-found-bg:   #edfaf4;
+      --clr-found-bd:   #9ee8c8;
+      --clr-text:       #1e2535;
+      --clr-muted:      #6b7589;
+      --clr-border:     #dde3ef;
+      --radius:         12px;
+      --shadow:         0 2px 12px rgba(30,37,53,.09);
+      --transition:     .18s ease;
+    }
+
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--clr-bg); color: var(--clr-text); min-height: 100vh; }
+
+    /* Nav */
+    nav { background: var(--clr-surface); border-bottom: 1px solid var(--clr-border); position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(30,37,53,.07); }
+    .nav-inner { max-width: 1100px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; height: 62px; }
+    .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .nav-logo .logo-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--clr-primary), #7c3aed); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; }
+    .nav-logo .logo-text { font-size: 1.35rem; font-weight: 800; background: linear-gradient(135deg, var(--clr-primary), #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .nav-logo .logo-sub { font-size: .68rem; font-weight: 500; letter-spacing: .04em; color: var(--clr-muted); margin-top: -4px; display: block; -webkit-text-fill-color: var(--clr-muted); }
+    .btn-report-nav { background: var(--clr-primary); color: #fff; border: none; border-radius: 8px; padding: 9px 20px; font-size: .9rem; font-weight: 600; cursor: pointer; transition: background var(--transition); }
+    .btn-report-nav:hover { background: var(--clr-primary-dk); }
+
+    /* Hero */
+    .hero { background: linear-gradient(135deg, #eef2ff 0%, #f4f0ff 100%); border-bottom: 1px solid var(--clr-border); padding: 52px 20px 44px; text-align: center; }
+    .hero h1 { font-size: clamp(1.6rem, 4vw, 2.5rem); font-weight: 800; color: var(--clr-text); line-height: 1.2; }
+    .hero h1 span { color: var(--clr-primary); }
+    .hero p { margin: 14px auto 28px; max-width: 540px; font-size: 1.05rem; color: var(--clr-muted); line-height: 1.6; }
+    .hero-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary { background: var(--clr-primary); color: #fff; border: none; border-radius: 10px; padding: 13px 28px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background var(--transition), transform var(--transition); box-shadow: 0 4px 14px rgba(79,110,247,.35); }
+    .btn-primary:hover { background: var(--clr-primary-dk); transform: translateY(-1px); }
+    .btn-secondary { background: transparent; color: var(--clr-primary); border: 2px solid var(--clr-primary); border-radius: 10px; padding: 11px 28px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all var(--transition); }
+    .btn-secondary:hover { background: #eef2ff; }
+
+    /* Stats */
+    .stats-bar { max-width: 1100px; margin: 24px auto 0; padding: 0 20px; display: flex; gap: 16px; flex-wrap: wrap; }
+    .stat-pill { background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 999px; padding: 7px 18px; font-size: .85rem; color: var(--clr-muted); display: flex; align-items: center; gap: 7px; }
+    .stat-pill strong { color: var(--clr-text); font-size: .97rem; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot-lost  { background: var(--clr-lost); }
+    .dot-found { background: var(--clr-found); }
+
+    /* Layout */
+    .main-wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+
+    /* Filters */
+    .filters { background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius); padding: 18px 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; box-shadow: var(--shadow); margin-bottom: 28px; }
+    .search-wrap { flex: 1 1 220px; position: relative; }
+    .search-wrap .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--clr-muted); font-size: 1rem; pointer-events: none; }
+    .search-wrap input { width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--clr-border); border-radius: 8px; font-size: .93rem; color: var(--clr-text); background: var(--clr-bg); outline: none; transition: border-color var(--transition); }
+    .search-wrap input:focus { border-color: var(--clr-primary); background: #fff; }
+    .filter-select { padding: 10px 14px; border: 1px solid var(--clr-border); border-radius: 8px; font-size: .93rem; color: var(--clr-text); background: var(--clr-bg); outline: none; cursor: pointer; transition: border-color var(--transition); min-width: 130px; }
+    .filter-select:focus { border-color: var(--clr-primary); }
+    .btn-clear { padding: 10px 16px; border: 1px solid var(--clr-border); border-radius: 8px; font-size: .88rem; color: var(--clr-muted); background: var(--clr-bg); cursor: pointer; white-space: nowrap; transition: all var(--transition); }
+    .btn-clear:hover { border-color: var(--clr-primary); color: var(--clr-primary); }
+
+    /* Board */
+    .board-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+    .board-header h2 { font-size: 1.15rem; font-weight: 700; }
+    .board-header span { font-size: .88rem; color: var(--clr-muted); }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
+
+    /* Card */
+    .card { background: var(--clr-surface); border-radius: var(--radius); border: 1px solid var(--clr-border); box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; transition: transform var(--transition), box-shadow var(--transition); }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 6px 24px rgba(30,37,53,.13); }
+    .card-header { padding: 14px 16px 10px; border-bottom: 1px solid var(--clr-border); display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-title { font-size: 1.03rem; font-weight: 700; line-height: 1.3; }
+    .badge { font-size: .72rem; font-weight: 700; letter-spacing: .05em; border-radius: 999px; padding: 3px 11px; white-space: nowrap; flex-shrink: 0; text-transform: uppercase; }
+    .badge-lost  { background: var(--clr-lost-bg);  color: var(--clr-lost);  border: 1px solid var(--clr-lost-bd); }
+    .badge-found { background: var(--clr-found-bg); color: var(--clr-found); border: 1px solid var(--clr-found-bd); }
+    .card-body { padding: 12px 16px; flex: 1; }
+    .card-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
+    .meta-item { display: flex; align-items: center; gap: 5px; font-size: .82rem; color: var(--clr-muted); }
+    .card-desc { font-size: .88rem; color: var(--clr-text); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-footer { padding: 10px 16px 14px; border-top: 1px solid var(--clr-border); display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-claim { flex: 1; padding: 8px 12px; background: var(--clr-primary); color: #fff; border: none; border-radius: 7px; font-size: .83rem; font-weight: 600; cursor: pointer; transition: background var(--transition); }
+    .btn-claim:hover { background: var(--clr-primary-dk); }
+    .btn-returned { flex: 1; padding: 8px 12px; background: #f0f4ff; color: var(--clr-primary); border: 1px solid var(--clr-primary); border-radius: 7px; font-size: .83rem; font-weight: 600; cursor: pointer; transition: all var(--transition); }
+    .btn-returned:hover { background: var(--clr-primary); color: #fff; }
+
+    /* Empty state */
+    .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--clr-muted); }
+    .empty-state .empty-icon { font-size: 3rem; margin-bottom: 14px; }
+
+    /* Modal */
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(10,16,32,.45); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--clr-surface); border-radius: 16px; width: 100%; max-width: 530px; max-height: calc(100vh - 32px); overflow-y: auto; box-shadow: 0 20px 60px rgba(10,16,32,.25); animation: slideUp .22s ease; }
+    @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-head { padding: 22px 24px 16px; border-bottom: 1px solid var(--clr-border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-head h2 { font-size: 1.15rem; font-weight: 800; }
+    .btn-close { width: 32px; height: 32px; border-radius: 8px; background: var(--clr-bg); border: 1px solid var(--clr-border); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background var(--transition); }
+    .btn-close:hover { background: #eef2ff; }
+    .modal-body { padding: 20px 24px 24px; }
+
+    /* Form */
+    .form-row { margin-bottom: 16px; }
+    .form-row label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 6px; color: var(--clr-text); }
+    .form-row label .req { color: var(--clr-lost); margin-left: 2px; }
+    .form-row input, .form-row select, .form-row textarea { width: 100%; padding: 10px 13px; border: 1px solid var(--clr-border); border-radius: 8px; font-size: .93rem; font-family: inherit; color: var(--clr-text); background: var(--clr-bg); outline: none; transition: border-color var(--transition), box-shadow var(--transition); }
+    .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: var(--clr-primary); box-shadow: 0 0 0 3px rgba(79,110,247,.12); background: #fff; }
+    .form-row textarea { resize: vertical; min-height: 90px; }
+    .form-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .status-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .status-toggle input[type="radio"] { display: none; }
+    .status-toggle label { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 11px; border-radius: 9px; border: 2px solid var(--clr-border); font-size: .9rem; font-weight: 600; cursor: pointer; transition: all var(--transition); }
+    .status-toggle input#st-lost:checked  + label { border-color: var(--clr-lost);  background: var(--clr-lost-bg);  color: var(--clr-lost); }
+    .status-toggle input#st-found:checked + label { border-color: var(--clr-found); background: var(--clr-found-bg); color: var(--clr-found); }
+    .status-toggle label:hover { border-color: var(--clr-primary); }
+    .form-actions { display: flex; gap: 10px; margin-top: 22px; }
+    .btn-submit { flex: 1; padding: 12px; background: var(--clr-primary); color: #fff; border: none; border-radius: 9px; font-size: .97rem; font-weight: 700; cursor: pointer; transition: background var(--transition); }
+    .btn-submit:hover { background: var(--clr-primary-dk); }
+    .btn-cancel { padding: 12px 20px; background: var(--clr-bg); color: var(--clr-muted); border: 1px solid var(--clr-border); border-radius: 9px; font-size: .97rem; font-weight: 600; cursor: pointer; transition: all var(--transition); }
+    .btn-cancel:hover { border-color: var(--clr-primary); color: var(--clr-primary); }
+
+    /* Claim modal */
+    .claim-info { background: var(--clr-bg); border: 1px solid var(--clr-border); border-radius: 9px; padding: 12px 15px; margin-bottom: 18px; }
+    .claim-info .item-name { font-weight: 700; font-size: 1rem; }
+    .claim-info .item-sub  { font-size: .83rem; color: var(--clr-muted); margin-top: 3px; }
+    .privacy-note { font-size: .78rem; color: var(--clr-muted); margin-top: 10px; display: flex; align-items: flex-start; gap: 6px; line-height: 1.4; }
+
+    /* Toast */
+    #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1e2535; color: #fff; padding: 12px 22px; border-radius: 999px; font-size: .88rem; font-weight: 500; z-index: 999; transition: transform .3s ease, opacity .3s ease; opacity: 0; white-space: nowrap; box-shadow: 0 4px 20px rgba(0,0,0,.25); }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* Photo upload */
+    .upload-zone { border: 2px dashed var(--clr-border); border-radius: 8px; padding: 18px 14px; text-align: center; cursor: pointer; transition: border-color var(--transition), background var(--transition); background: var(--clr-bg); position: relative; }
+    .upload-zone:hover, .upload-zone.drag-over { border-color: var(--clr-primary); background: #eef2ff; }
+    .upload-zone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .upload-zone .upload-label { font-size: .88rem; color: var(--clr-muted); pointer-events: none; }
+    .upload-zone .upload-label strong { color: var(--clr-primary); }
+    .img-preview-wrap { margin-top: 10px; position: relative; display: inline-block; }
+    .img-preview-wrap img { max-width: 100%; max-height: 180px; border-radius: 8px; border: 1px solid var(--clr-border); display: block; }
+    .btn-remove-img { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--clr-lost); color: #fff; border: none; font-size: .75rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; }
+
+    /* Card image */
+    .card-img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; border-bottom: 1px solid var(--clr-border); cursor: zoom-in; }
+
+    /* Lightbox */
+    #lightbox { display: none; position: fixed; inset: 0; z-index: 300; background: rgba(10,16,32,.92); align-items: center; justify-content: center; padding: 24px; }
+    #lightbox.open { display: flex; }
+    #lightbox img { display: block; max-width: calc(100vw - 48px); max-height: calc(100vh - 48px); width: auto; height: auto; border-radius: 10px; box-shadow: 0 8px 48px rgba(0,0,0,.7); object-fit: contain; }
+    #lightbox .lb-close { position: fixed; top: 14px; right: 18px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1.5px solid rgba(255,255,255,.4); color: #fff; font-size: 1.3rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s ease; line-height: 1; z-index: 301; }
+    #lightbox .lb-close:hover { background: rgba(255,255,255,.32); }
+
+    @media (max-width: 600px) {
+      .hero { padding: 36px 16px 32px; }
+      .filters { gap: 10px; }
+      .form-cols { grid-template-columns: 1fr; }
+      .modal-body { padding: 16px 18px 20px; }
+      .modal-head { padding: 18px 18px 14px; }
+    }
+
+    /* ── Possible-match hints ───────────────────────────────────────────────── */
+    .match-hint { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--clr-border); }
+    .match-hint-label { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--clr-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+    .match-chip { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; margin-bottom: 5px; background: var(--clr-bg); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer; transition: border-color var(--transition), background var(--transition); text-align: left; width: 100%; }
+    .match-chip:hover { border-color: var(--clr-primary); background: var(--clr-surface); }
+    .match-chip:last-child { margin-bottom: 0; }
+    .match-chip-icon { font-size: .85rem; flex-shrink: 0; margin-top: 1px; }
+    .match-chip-text { flex: 1; }
+    .match-chip-name { font-size: .82rem; font-weight: 600; color: var(--clr-text); line-height: 1.3; }
+    .match-chip-sub  { font-size: .75rem; color: var(--clr-muted); margin-top: 2px; }
+    @keyframes cardPulse { 0%,100% { box-shadow: var(--shadow); } 40% { box-shadow: 0 0 0 3px var(--clr-primary); } }
+    .card-highlight { animation: cardPulse .9s ease; }
+
+    /* ── Dark mode ──────────────────────────────────────────────────────────── */
+    [data-theme="dark"] {
+      --clr-bg:         #0f1117;
+      --clr-surface:    #1a1d27;
+      --clr-primary:    #6b8aff;
+      --clr-primary-dk: #5a78f0;
+      --clr-lost:       #ff6b6b;
+      --clr-lost-bg:    #2a1515;
+      --clr-lost-bd:    #5a2222;
+      --clr-found:      #34d49a;
+      --clr-found-bg:   #0d2a1e;
+      --clr-found-bd:   #1a5a3a;
+      --clr-text:       #e8ecf4;
+      --clr-muted:      #8892a4;
+      --clr-border:     #2a2f3d;
+      --shadow:         0 2px 12px rgba(0,0,0,.35);
+    }
+    [data-theme="dark"] body                    { background: var(--clr-bg); }
+    [data-theme="dark"] .hero                   { background: linear-gradient(135deg, #141828 0%, #1a1330 100%); }
+    [data-theme="dark"] .btn-secondary:hover    { background: #1e2440; }
+    [data-theme="dark"] .search-wrap input:focus{ background: #1a1d27; }
+    [data-theme="dark"] .form-row input:focus,
+    [data-theme="dark"] .form-row select:focus,
+    [data-theme="dark"] .form-row textarea:focus{ background: #1a1d27; }
+    [data-theme="dark"] .btn-close:hover        { background: #252a3a; }
+    [data-theme="dark"] .btn-returned           { background: #1e2440; }
+    [data-theme="dark"] .upload-zone:hover,
+    [data-theme="dark"] .upload-zone.drag-over  { background: #1e2440; }
+    [data-theme="dark"] #toast                  { background: #e8ecf4; color: #0f1117; }
+
+    /* Dark mode toggle button */
+    .btn-theme { width: 36px; height: 36px; border-radius: 8px; background: var(--clr-bg); border: 1px solid var(--clr-border); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background var(--transition), border-color var(--transition); margin-right: 10px; flex-shrink: 0; }
+    .btn-theme:hover { border-color: var(--clr-primary); background: var(--clr-surface); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <a class="nav-logo" href="#">
+      <div class="logo-icon">🔍</div>
+      <div>
+        <span class="logo-text">FindIt</span>
+        <span class="logo-sub">Lost &amp; Found Board</span>
+      </div>
+    </a>
+    <div style="display:flex;align-items:center;gap:0;">
+      <button class="btn-theme" id="themeToggle" title="Toggle dark mode" onclick="toggleTheme()">🌙</button>
+      <button class="btn-report-nav" onclick="openReportModal()">+ Report Item</button>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <h1>Lost something? <span>Found something?</span></h1>
+  <p>FindIt connects people who've lost items with those who've found them — quickly and privately.</p>
+  <div class="hero-btns">
+    <button class="btn-primary"   onclick="openReportModal('lost')">🔎 Report Lost Item</button>
+    <button class="btn-secondary" onclick="openReportModal('found')">📦 Report Found Item</button>
+  </div>
+</section>
+
+<div class="main-wrap">
+  <div class="stats-bar" id="statsBar"></div>
+
+  <div class="filters" style="margin-top:20px;">
+    <div class="search-wrap">
+      <span class="icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search by name, location, description…" oninput="applyFilters()" />
+    </div>
+    <select class="filter-select" id="filterStatus" onchange="applyFilters()">
+      <option value="all">All Status</option>
+      <option value="lost">Lost</option>
+      <option value="found">Found</option>
+    </select>
+    <select class="filter-select" id="filterCategory" onchange="applyFilters()">
+      <option value="all">All Categories</option>
+    </select>
+    <select class="filter-select" id="sortOrder" onchange="applyFilters()">
+      <option value="newest">Newest First</option>
+      <option value="oldest">Oldest First</option>
+      <option value="az">A – Z</option>
+      <option value="za">Z – A</option>
+    </select>
+    <button class="btn-clear" onclick="clearFilters()">✕ Clear</button>
+  </div>
+
+  <div class="board-header">
+    <h2>Active Listings</h2>
+    <span id="countLabel"></span>
+  </div>
+  <div class="cards-grid" id="cardsGrid"></div>
+</div>
+
+<!-- Report Modal -->
+<div class="modal-backdrop" id="reportModal" onclick="backdropClose(event,'reportModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Report an Item</h2>
+      <button class="btn-close" onclick="closeModal('reportModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="status-toggle">
+        <input type="radio" name="status" id="st-lost"  value="lost"  checked />
+        <label for="st-lost">🔎 Lost</label>
+        <input type="radio" name="status" id="st-found" value="found" />
+        <label for="st-found">📦 Found</label>
+      </div>
+      <div class="form-row">
+        <label for="f-name">Item Name <span class="req">*</span></label>
+        <input type="text" id="f-name" placeholder="e.g. Blue Water Bottle" maxlength="80" />
+      </div>
+      <div class="form-cols">
+        <div class="form-row">
+          <label for="f-category">Category <span class="req">*</span></label>
+          <select id="f-category">
+            <option value="">Select…</option>
+            <option>Electronics</option>
+            <option>Clothing &amp; Accessories</option>
+            <option>Books &amp; Stationery</option>
+            <option>Bags & Backpacks</option>
+            <option>Keys & Wallets</option>
+            <option>Sports &amp; Gear</option>
+            <option>Jewellery</option>
+            <option>ID &amp; Cards</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="f-date">Date <span class="req">*</span></label>
+          <input type="date" id="f-date" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="f-location">Location <span class="req">*</span></label>
+        <input type="text" id="f-location" placeholder="e.g. Library, 2nd floor" maxlength="80" />
+      </div>
+      <div class="form-row">
+        <label for="f-desc">Description</label>
+        <textarea id="f-desc" placeholder="Colour, brand, distinguishing marks…" maxlength="400"></textarea>
+      </div>
+      <div class="form-row">
+        <label>Photo <span style="font-size:.78rem;color:var(--clr-muted);font-weight:400;">(optional · JPG, PNG or WEBP · max 5 MB)</span></label>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="f-photo" accept="image/jpeg,image/png,image/webp" />
+          <div class="upload-label">📷 <strong>Click to upload</strong> or drag an image here</div>
+        </div>
+        <div class="img-preview-wrap" id="previewWrap" style="display:none;">
+          <img id="imgPreview" src="" alt="Preview" />
+          <button class="btn-remove-img" id="removeImg" type="button" title="Remove photo">✕</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="f-contact">Your Contact Info (private — not shown publicly) <span class="req">*</span></label>
+        <input type="text" id="f-contact" placeholder="Your name or student ID" maxlength="80" />
+      </div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('reportModal')">Cancel</button>
+        <button class="btn-submit" onclick="submitReport()">Post Listing</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Claim Modal -->
+<div class="modal-backdrop" id="claimModal" onclick="backdropClose(event,'claimModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Submit a Claim</h2>
+      <button class="btn-close" onclick="closeModal('claimModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="claim-info">
+        <div class="item-name" id="claimItemName"></div>
+        <div class="item-sub"  id="claimItemSub"></div>
+      </div>
+      <div class="form-row">
+        <label for="c-name">Your Name <span class="req">*</span></label>
+        <input type="text" id="c-name" placeholder="Your full name" maxlength="80" />
+      </div>
+      <div class="form-row">
+        <label for="c-desc">Why is this yours? <span class="req">*</span></label>
+        <textarea id="c-desc" placeholder="Describe a unique detail that proves ownership…" maxlength="300"></textarea>
+      </div>
+      <div class="form-row">
+        <label for="c-contact">How should the poster reach you? <span class="req">*</span></label>
+        <input type="text" id="c-contact" placeholder="e.g. 'Find me at Room 204' or 'Ask at the front office'" maxlength="120" />
+      </div>
+      <div class="privacy-note">🔒 Your claim is stored locally. Phone numbers and email addresses are never displayed publicly.</div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('claimModal')">Cancel</button>
+        <button class="btn-submit" onclick="submitClaim()">Send Claim</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Returned Modal -->
+<div class="modal-backdrop" id="returnedModal" onclick="backdropClose(event,'returnedModal')">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head">
+      <h2>Mark as Returned?</h2>
+      <button class="btn-close" onclick="closeModal('returnedModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.93rem;color:var(--clr-muted);line-height:1.6;margin-bottom:22px;">
+        This will remove <strong id="returnItemName"></strong> from the active board. This cannot be undone.
+      </p>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('returnedModal')">Cancel</button>
+        <button class="btn-submit" id="confirmReturnBtn" style="background:#18a86b">✔ Confirm Returned</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Claims Detail Modal -->
+<div class="modal-backdrop" id="claimDetailModal" onclick="backdropClose(event,'claimDetailModal')">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head">
+      <h2>Claims Received</h2>
+      <button class="btn-close" onclick="closeModal('claimDetailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="claimDetailBody"></div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div id="lightbox" onclick="if(event.target===this)closeLightbox()">
+  <button class="lb-close" onclick="closeLightbox()" aria-label="Close photo">✕</button>
+  <img id="lightboxImg" src="" alt="" />
+</div>
+
+<!-- "I Found This" Modal (for Lost listings) -->
+<div class="modal-backdrop" id="finderModal" onclick="backdropClose(event,'finderModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>I Found This</h2>
+      <button class="btn-close" onclick="closeModal('finderModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="claim-info">
+        <div class="item-name" id="finderItemName"></div>
+        <div class="item-sub"  id="finderItemSub"></div>
+      </div>
+      <div class="form-row">
+        <label for="fd-name">Your Name <span class="req">*</span></label>
+        <input type="text" id="fd-name" placeholder="Your full name" maxlength="80" />
+      </div>
+      <div class="form-row">
+        <label for="fd-msg">Message to the owner <span class="req">*</span></label>
+        <textarea id="fd-msg" placeholder="Where did you find it? Where can they collect it?" maxlength="300"></textarea>
+      </div>
+      <div class="form-row">
+        <label for="fd-contact">How should they reach you? <span class="req">*</span></label>
+        <input type="text" id="fd-contact" placeholder="e.g. 'Find me at Room 204' or 'Ask at the front office'" maxlength="120" />
+      </div>
+      <div class="privacy-note">🔒 Your response is stored locally and only visible to the original poster.</div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('finderModal')">Cancel</button>
+        <button class="btn-submit" onclick="submitFinder()">Send Message</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'findit_listings';
+
+const SAMPLE = [
+  { id:'s1', status:'lost',  name:'Black AirPods Case',       category:'Electronics',           location:'Main Library, 3rd floor',     date:'2025-07-10', desc:'Black charging case, no AirPods inside. Has a small scratch on the lid.',               contact:'[Private]', claims:[], returned:false, createdAt: Date.now()-86400000*3 },
+  { id:'s2', status:'found', name:'Navy Blue Hoodie',          category:'Clothing & Accessories', location:'Sports Hall changing room',    date:'2025-07-11', desc:'Size M, Adidas logo, name "J. Patel" written inside the collar.',                     contact:'[Private]', claims:[], returned:false, createdAt: Date.now()-86400000*2 },
+  { id:'s3', status:'lost',  name:'Student ID Card',           category:'ID & Cards',             location:'Cafeteria',                   date:'2025-07-12', desc:'Student card for Year 11. Has a small photo sticker on the back.',                    contact:'[Private]', claims:[], returned:false, createdAt: Date.now()-86400000*1 },
+  { id:'s4', status:'found', name:'Set of Keys (3 keys)',      category:'Keys & Wallets',         location:'Car park near Block B',        date:'2025-07-13', desc:'Three keys on a red lanyard with a small dinosaur keychain.',                        contact:'[Private]', claims:[], returned:false, createdAt: Date.now()-3600000*5 },
+  { id:'s5', status:'lost',  name:'Maths Textbook – Year 10', category:'Books & Stationery',     location:'Room 14, Science block',       date:'2025-07-09', desc:'Oxford Maths textbook, blue cover. Name written in marker on the first page.',       contact:'[Private]', claims:[], returned:false, createdAt: Date.now()-86400000*4 },
+  { id:'s6', status:'found', name:'Water Bottle (Hydro Flask)',category:'Other',                  location:'Tennis courts',                date:'2025-07-14', desc:'Green Hydro Flask 32 oz, several stickers on the side.',                            contact:'[Private]', claims:[], returned:false, createdAt: Date.now()-3600000*2 }
+];
+
+const CATEGORIES = ['Electronics','Clothing & Accessories','Books & Stationery','Bags & Backpacks','Keys & Wallets','Sports & Gear','Jewellery','ID & Cards','Other'];
+
+function loadListings() { try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : null; } catch { return null; } }
+function saveListings(a) { localStorage.setItem(STORAGE_KEY, JSON.stringify(a)); }
+function getListings()  { let a = loadListings(); if (!a) { a = SAMPLE; saveListings(a); } return a; }
+
+function populateCategoryFilter() {
+  const sel = document.getElementById('filterCategory');
+  sel.innerHTML = '<option value="all">All Categories</option>';
+  CATEGORIES.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+}
+
+function formatDate(str) {
+  if (!str) return '';
+  return new Date(str + 'T12:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
+}
+
+function renderCards(listings, allActive) {
+  const grid = document.getElementById('cardsGrid');
+  grid.innerHTML = '';
+  const active = listings.filter(l => !l.returned);
+  if (active.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><p>No listings match your search. Try adjusting the filters or be the first to post!</p></div>`;
+    document.getElementById('countLabel').textContent = '';
+    return;
+  }
+  document.getElementById('countLabel').textContent = `${active.length} active listing${active.length !== 1 ? 's' : ''}`;
+  active.forEach(item => {
+    const cc = (item.claims||[]).length;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.itemId = item.id;
+    card.innerHTML = `
+      ${item.photo ? `<img class="card-img" data-lightbox-src="${esc(item.photo)}" alt="${esc(item.name)}" loading="lazy" />` : ''}
+      <div class="card-header">
+        <div class="card-title">${esc(item.name)}</div>
+        <span class="badge badge-${item.status}">${item.status==='lost'?'🔎 Lost':'📦 Found'}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-meta">
+          <span class="meta-item">🗂️ ${esc(item.category)}</span>
+          <span class="meta-item">📍 ${esc(item.location)}</span>
+          <span class="meta-item">📅 ${formatDate(item.date)}</span>
+        </div>
+        ${item.desc ? `<div class="card-desc">${esc(item.desc)}</div>` : ''}
+        ${cc > 0 ? `<div style="margin-top:10px;font-size:.8rem;color:var(--clr-primary);font-weight:600;cursor:pointer;" onclick="viewClaims('${item.id}')">📋 ${item.status === 'lost' ? (cc === 1 ? '1 person has reported finding this item' : `${cc} people have reported finding this item`) : (cc === 1 ? '1 claim received' : `${cc} claims received`)} — view</div>` : ''}
+      </div>
+      <div class="card-footer">
+        ${item.status === 'lost'
+          ? `<button class="btn-claim" onclick="openFinderModal('${item.id}')">🙌 I found this</button>`
+          : `<button class="btn-claim" onclick="openClaimModal('${item.id}')">🙋 This is mine</button>`}
+        <button class="btn-returned" onclick="openReturnedModal('${item.id}')">✔ Returned</button>
+      </div>`;
+    grid.appendChild(card);
+    // Attach lightbox click after element is in the DOM, so src is readable
+    if (item.photo) {
+      const cardImg = card.querySelector('.card-img');
+      cardImg.src = item.photo;   // set src here, not in innerHTML, to keep the attribute clean
+      cardImg.addEventListener('click', function () { openLightbox(this.src, this.alt); });
+    }
+    // Inject possible-match chips
+    const pool = allActive || active;
+    const matches = findMatches(item, pool);
+    if (matches.length > 0) {
+      const hint = document.createElement('div');
+      hint.className = 'match-hint';
+      hint.innerHTML = `<div class="match-hint-label">🔗 Possible match${matches.length > 1 ? 'es' : ''}</div>`;
+      matches.forEach(m => {
+        const chip = document.createElement('button');
+        chip.className = 'match-chip';
+        chip.type = 'button';
+        chip.innerHTML = `
+          <span class="match-chip-icon">${m.status === 'found' ? '📦' : '🔎'}</span>
+          <span class="match-chip-text">
+            <span class="match-chip-name">${esc(m.name)}</span>
+            <span class="match-chip-sub">${esc(m.category)} · ${esc(m.location)}</span>
+          </span>`;
+        chip.addEventListener('click', () => scrollToCard(m.id));
+        hint.appendChild(chip);
+      });
+      card.querySelector('.card-body').appendChild(hint);
+    }
+  });
+}
+
+function renderStats() {
+  const a = getListings().filter(l => !l.returned);
+  const lc = a.filter(l => l.status==='lost').length;
+  const fc = a.filter(l => l.status==='found').length;
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat-pill"><span class="dot dot-lost"></span>  <strong>${lc}</strong> Lost</div>
+    <div class="stat-pill"><span class="dot dot-found"></span> <strong>${fc}</strong> Found</div>
+    <div class="stat-pill">📋 <strong>${lc+fc}</strong> Active</div>`;
+}
+
+function applyFilters() {
+  const q  = document.getElementById('searchInput').value.trim().toLowerCase();
+  const st = document.getElementById('filterStatus').value;
+  const ct = document.getElementById('filterCategory').value;
+  const so = document.getElementById('sortOrder').value;
+  const allActive = getListings().filter(l => !l.returned);
+  let list = allActive.slice();
+  if (st !== 'all') list = list.filter(l => l.status   === st);
+  if (ct !== 'all') list = list.filter(l => l.category === ct);
+  if (q)            list = list.filter(l => l.name.toLowerCase().includes(q) || l.location.toLowerCase().includes(q) || (l.desc||'').toLowerCase().includes(q));
+  if      (so === 'newest') list.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+  else if (so === 'oldest') list.sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+  else if (so === 'az')     list.sort((a,b) => a.name.localeCompare(b.name));
+  else if (so === 'za')     list.sort((a,b) => b.name.localeCompare(a.name));
+  renderCards(list, allActive);
+}
+
+function clearFilters() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('filterStatus').value = 'all';
+  document.getElementById('filterCategory').value = 'all';
+  document.getElementById('sortOrder').value = 'newest';
+  applyFilters();
+}
+
+function openReportModal(preset) {
+  ['f-name','f-location','f-desc','f-contact'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-category').value = '';
+  document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+  clearPhoto();
+  if (preset === 'found') { document.getElementById('st-found').checked = true; document.getElementById('st-lost').checked = false; }
+  else                    { document.getElementById('st-lost').checked  = true; document.getElementById('st-found').checked = false; }
+  openModal('reportModal');
+}
+
+function submitReport() {
+  const name     = document.getElementById('f-name').value.trim();
+  const category = document.getElementById('f-category').value;
+  const date     = document.getElementById('f-date').value;
+  const location = document.getElementById('f-location').value.trim();
+  const contact  = document.getElementById('f-contact').value.trim();
+  if (!name)     { shake('f-name');     return showToast('Please enter the item name.'); }
+  if (!category) { shake('f-category'); return showToast('Please select a category.'); }
+  if (!date)     { shake('f-date');     return showToast('Please choose a date.'); }
+  if (!location) { shake('f-location'); return showToast('Please enter a location.'); }
+  if (!contact)  { shake('f-contact');  return showToast('Please enter contact info.'); }
+  const listing = {
+    id: 'item_'+Date.now(),
+    status: document.querySelector('input[name="status"]:checked').value,
+    name, category, date, location,
+    desc: document.getElementById('f-desc').value.trim(),
+    photo: pendingPhoto,
+    contact, claims: [], returned: false, createdAt: Date.now()
+  };
+  const list = getListings();
+  list.push(listing);
+  saveListings(list);
+  closeModal('reportModal');
+  renderStats();
+  applyFilters();
+  showToast('✅ Listing posted successfully!');
+}
+
+let activeClaimId = null;
+function openClaimModal(id) {
+  const item = getListings().find(l => l.id === id);
+  if (!item) return;
+  activeClaimId = id;
+  document.getElementById('claimItemName').textContent = item.name;
+  document.getElementById('claimItemSub').textContent  = `${item.status.toUpperCase()} · ${item.category} · ${formatDate(item.date)}`;
+  ['c-name','c-desc','c-contact'].forEach(i => document.getElementById(i).value = '');
+  openModal('claimModal');
+}
+
+function submitClaim() {
+  const name    = document.getElementById('c-name').value.trim();
+  const desc    = document.getElementById('c-desc').value.trim();
+  const contact = document.getElementById('c-contact').value.trim();
+  if (!name)    { shake('c-name');    return showToast('Please enter your name.'); }
+  if (!desc)    { shake('c-desc');    return showToast('Please describe why this is yours.'); }
+  if (!contact) { shake('c-contact'); return showToast('Please provide a way to reach you.'); }
+  const list = getListings();
+  const item = list.find(l => l.id === activeClaimId);
+  if (!item) return;
+  (item.claims = item.claims||[]).push({ name, desc, contact, at: Date.now() });
+  saveListings(list);
+  closeModal('claimModal');
+  applyFilters();
+  showToast('🙋 Claim submitted! The poster will be in touch.');
+}
+
+function viewClaims(id) {
+  const item = getListings().find(l => l.id === id);
+  if (!item || !(item.claims||[]).length) return;
+  const body = document.getElementById('claimDetailBody');
+  document.querySelector('#claimDetailModal .modal-head h2').textContent =
+    item.status === 'lost' ? 'Finder Responses' : 'Claims Received';
+  body.innerHTML = `<p style="margin-bottom:14px;font-size:.88rem;color:var(--clr-muted);">Responses for <strong>${esc(item.name)}</strong>:</p>`;
+  item.claims.forEach(c => {
+    const when  = new Date(c.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    const label = c.type === 'finder' ? '🙌 Finder response' : '🙋 Ownership claim';
+    body.innerHTML += `<div style="border:1px solid var(--clr-border);border-radius:9px;padding:12px 14px;margin-bottom:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <div style="font-weight:700;font-size:.93rem;">${esc(c.name)}</div>
+        <div style="font-size:.75rem;color:var(--clr-muted);">${label}</div>
+      </div>
+      <div style="font-size:.85rem;color:var(--clr-muted);margin-bottom:6px;">${when}</div>
+      <div style="font-size:.88rem;margin-bottom:6px;line-height:1.5;">${esc(c.desc)}</div>
+      <div style="font-size:.82rem;color:var(--clr-primary);font-weight:600;">Contact: ${esc(c.contact)}</div>
+    </div>`;
+  });
+  openModal('claimDetailModal');
+}
+
+let pendingReturnId = null;
+function openReturnedModal(id) {
+  const item = getListings().find(l => l.id === id);
+  if (!item) return;
+  pendingReturnId = id;
+  document.getElementById('returnItemName').textContent = `"${item.name}"`;
+  document.getElementById('confirmReturnBtn').onclick = confirmReturned;
+  openModal('returnedModal');
+}
+
+function confirmReturned() {
+  if (!pendingReturnId) return;
+  const list = getListings();
+  const item = list.find(l => l.id === pendingReturnId);
+  if (item) { item.returned = true; saveListings(list); }
+  closeModal('returnedModal');
+  renderStats();
+  applyFilters();
+  showToast('✔ Item marked as returned and removed from the board.');
+  pendingReturnId = null;
+}
+
+function openModal(id)  { document.getElementById(id).classList.add('open');    document.body.style.overflow = 'hidden'; }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); document.body.style.overflow = ''; }
+function backdropClose(e, id) { if (e.target === document.getElementById(id)) closeModal(id); }
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function shake(id) {
+  const el = document.getElementById(id);
+  el.style.borderColor = 'var(--clr-lost)';
+  el.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}], {duration:300,easing:'ease-in-out'});
+  setTimeout(() => el.style.borderColor = '', 800);
+}
+
+// ── Lightbox ─────────────────────────────────────────────────────────────────
+
+function openLightbox(src, alt) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightboxImg').alt = alt || '';
+  document.getElementById('lightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lightboxImg').src = '';
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && document.getElementById('lightbox').classList.contains('open')) closeLightbox();
+});
+
+// ── "I Found This" modal (for Lost listings) ─────────────────────────────────
+
+let activeFinderItemId = null;
+
+function openFinderModal(id) {
+  const item = getListings().find(l => l.id === id);
+  if (!item) return;
+  activeFinderItemId = id;
+  document.getElementById('finderItemName').textContent = item.name;
+  document.getElementById('finderItemSub').textContent  = `LOST · ${item.category} · ${formatDate(item.date)}`;
+  ['fd-name','fd-msg','fd-contact'].forEach(i => document.getElementById(i).value = '');
+  openModal('finderModal');
+}
+
+function submitFinder() {
+  const name    = document.getElementById('fd-name').value.trim();
+  const msg     = document.getElementById('fd-msg').value.trim();
+  const contact = document.getElementById('fd-contact').value.trim();
+  if (!name)    { shake('fd-name');    return showToast('Please enter your name.'); }
+  if (!msg)     { shake('fd-msg');     return showToast('Please add a message for the owner.'); }
+  if (!contact) { shake('fd-contact'); return showToast('Please provide a way to reach you.'); }
+  const list = getListings();
+  const item = list.find(l => l.id === activeFinderItemId);
+  if (!item) return;
+  (item.claims = item.claims || []).push({ name, desc: msg, contact, type: 'finder', at: Date.now() });
+  saveListings(list);
+  closeModal('finderModal');
+  applyFilters();
+  showToast('🙌 Message sent! The owner can now reach you.');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── Matching algorithm ────────────────────────────────────────────────────────
+
+const STOP_WORDS = new Set([
+  // articles / prepositions / conjunctions
+  'a','an','the','and','or','of','in','on','at','to','for','with','from','by',
+  'into','out','about','near','around','inside','outside','next','behind',
+  // verbs / auxiliary
+  'is','it','its','was','has','have','had','be','are','were','been','got',
+  // pronouns / determiners
+  'this','that','these','those','i','my','your','our','their','his','her',
+  // quantity / size / age descriptors (too generic across all items)
+  'size','small','large','big','old','new','some','one','two','three','few',
+  // domain-generic words that appear in almost every listing
+  'item','lost','found','set','some','left','right',
+  // common colours (nearly every description mentions a colour)
+  'black','white','grey','gray','blue','red','green','yellow','brown',
+  'orange','pink','purple','silver','gold','dark','light','navy','beige',
+  // filler adjectives common in descriptions
+  'other','used','worn','broken','missing','single','double','multiple'
+]);
+
+function tokenise(str) {
+  if (!str) return new Set();
+  return new Set(
+    String(str).toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length > 2 && !STOP_WORDS.has(w))
+  );
+}
+
+function jaccardScore(setA, setB) {
+  if (!setA.size || !setB.size) return 0;
+  let inter = 0;
+  setA.forEach(w => { if (setB.has(w)) inter++; });
+  return inter / (setA.size + setB.size - inter);
+}
+
+function scoreMatch(a, b) {
+  const nameA = tokenise(a.name);
+  const nameB = tokenise(b.name);
+  const nameSim = jaccardScore(nameA, nameB);
+
+  const catMatch = !!(a.category && a.category === b.category);
+
+  // Hard gate: no name overlap AND no category match → not a plausible pair.
+  // This stops "green pencil box" matching "maths textbook" via category alone.
+  if (nameSim === 0 && !catMatch) return 0;
+
+  // Description tokens, kept separate from name so name isn't double-counted.
+  const descSim = jaccardScore(tokenise(a.desc || ''), tokenise(b.desc || ''));
+
+  // Location only contributes when there is already some content evidence.
+  const contentEvidence = nameSim > 0 || descSim > 0;
+  const locSim = contentEvidence
+    ? jaccardScore(tokenise(a.location), tokenise(b.location))
+    : 0;
+
+  // Weighted sum: name dominates, description supplements, location tiebreaks.
+  let score = Math.round(nameSim * 60) + Math.round(descSim * 20);
+  if (catMatch) score += 15;
+  score += Math.round(locSim * 10);
+
+  return score;
+}
+
+// Returns up to 3 best-scoring opposite-status matches for `item` from `pool`.
+function findMatches(item, pool) {
+  const THRESHOLD = 40;
+  const results = [];
+  pool.forEach(candidate => {
+    if (candidate.id === item.id) return;           // skip self
+    if (candidate.status === item.status) return;   // skip same type
+    const s = scoreMatch(item, candidate);
+    if (s >= THRESHOLD) results.push({ candidate, s });
+  });
+  results.sort((a, b) => b.s - a.s);
+  return results.slice(0, 3).map(r => r.candidate);
+}
+
+function scrollToCard(id) {
+  const target = document.querySelector(`[data-item-id="${id}"]`);
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.remove('card-highlight');
+  void target.offsetWidth; // force reflow so animation restarts
+  target.classList.add('card-highlight');
+  target.addEventListener('animationend', () => target.classList.remove('card-highlight'), { once: true });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── Photo upload helpers ─────────────────────────────────────────────────────
+
+const MAX_BYTES  = 5 * 1024 * 1024;   // 5 MB raw limit
+const OUT_WIDTH  = 800;                // resize target (longest side)
+const OUT_QUALITY = 0.72;             // JPEG compression quality
+
+let pendingPhoto = null;               // base64 data URL or null
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, OUT_WIDTH / Math.max(img.width, img.height));
+        const w = Math.round(img.width  * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width  = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', OUT_QUALITY));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function setupPhotoUpload() {
+  const input      = document.getElementById('f-photo');
+  const zone       = document.getElementById('uploadZone');
+  const previewWrap = document.getElementById('previewWrap');
+  const preview    = document.getElementById('imgPreview');
+  const removeBtn  = document.getElementById('removeImg');
+
+  async function handleFile(file) {
+    if (!file) return;
+    const allowed = ['image/jpeg','image/png','image/webp'];
+    if (!allowed.includes(file.type)) return showToast('⚠️ Only JPG, PNG and WEBP images are allowed.');
+    if (file.size > MAX_BYTES)        return showToast('⚠️ Image must be smaller than 5 MB.');
+    try {
+      pendingPhoto = await compressImage(file);
+      preview.src = pendingPhoto;
+      previewWrap.style.display = 'inline-block';
+    } catch { showToast('⚠️ Could not load that image. Please try another.'); }
+  }
+
+  input.addEventListener('change', () => handleFile(input.files[0]));
+
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', ()  => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    handleFile(e.dataTransfer.files[0]);
+  });
+
+  removeBtn.addEventListener('click', clearPhoto);
+}
+
+function clearPhoto() {
+  pendingPhoto = null;
+  const input = document.getElementById('f-photo');
+  input.value = '';
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('imgPreview').src = '';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── Dark mode ─────────────────────────────────────────────────────────────────
+
+const THEME_KEY = 'findit_theme';
+
+function applyTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.getElementById('themeToggle').textContent = dark ? '☀️' : '🌙';
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  localStorage.setItem(THEME_KEY, isDark ? 'light' : 'dark');
+  applyTheme(!isDark);
+}
+
+// Apply saved theme before first paint (light is default)
+applyTheme(localStorage.getItem(THEME_KEY) === 'dark');
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+populateCategoryFilter();
+setupPhotoUpload();
+renderStats();
+applyFilters();
+</script>
+</body>
+</html>
